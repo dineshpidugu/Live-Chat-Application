@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Chat</title>
+    <style>
+        #chat { height: 400px; overflow-y: auto; border:1px solid #ccc; padding:10px; }
+        .message { padding:5px 10px; border-radius:10px; max-width:70%; margin:5px 0; }
+        .self { background-color:#dcf8c6; align-self:flex-end; }
+        .other { background-color:#eee; align-self:flex-start; }
+        .wrapper { display:flex; flex-direction:column; }
+    </style>
+</head>
+<body>
+
+<div id="chat" class="wrapper">
+    {% for msg in messages %}
+        {% if msg.senderId == name %} {# Replace "Alice" with a dynamic user if needed #}
+            <div class="message self">{{ msg.message }}</div>
+        {% else %}
+            <div class="message other">{{ msg.senderId }}: {{ msg.message }}</div>
+        {% endif %}
+    {% endfor %}
+</div>
+
+<input type="text" id="messageInput" placeholder="Type a message..." style="width:80%;">
+<button id="sendBtn">Send</button>
+
+<script >
+            let myUsername = "{{ name }}";
+            console.log("Logged in as:", myUsername);
+            const chat = document.getElementById("chat");
+            const input = document.getElementById("messageInput");
+            const sendBtn = document.getElementById("sendBtn");
+
+            // Connect to WebSocket
+            const ws = new WebSocket((window.location.protocol==="https:"?"wss://":"ws://") + window.location.host + "/w");
+
+            ws.onopen = () => console.log("Connected");
+
+            // Receive messages dynamically
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                addMessage(data);
+            };
+
+            function addMessage(data){
+                const wrapper = document.createElement("div");
+                wrapper.className = "wrapper";
+
+                const msgDiv = document.createElement("div");
+                msgDiv.className = "message";
+                
+                if(data.senderId === myUsername){
+                    msgDiv.classList.add("self");
+                    msgDiv.textContent = data.message;
+                } else {
+                    msgDiv.classList.add("other");
+                    msgDiv.textContent = `${data.senderId}: ${data.message}`;
+                }
+
+                wrapper.appendChild(msgDiv);
+                chat.appendChild(wrapper);
+                chat.scrollTop = chat.scrollHeight;
+            }
+
+            // Send message
+            function sendMessage(){
+                const msg = input.value.trim();
+                if(!msg) return;
+                const messageData = { senderId: myUsername, message: msg };
+                ws.send(JSON.stringify(messageData));
+                input.value = "";
+                // addMessage(messageData); // optional: show immediately
+            }
+
+            sendBtn.addEventListener("click", sendMessage);
+            input.addEventListener("keydown", (e) => {
+                if(e.key==="Enter"){ e.preventDefault(); sendMessage(); }
+            });
+</script>
+
+</body>
+</html>
